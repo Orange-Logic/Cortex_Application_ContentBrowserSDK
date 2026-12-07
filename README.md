@@ -108,9 +108,9 @@ setting is simply ignored. Because no GetAssetLink request is made, only the com
 `extraFields` (`ScrubUrl` and `AllowATSLink`) are returned in this mode -- request any
 other field with `simplePick` off.
 
-## Confirm When a Format Is Selected (`confirmOnFormatSelect`)
+## Confirm When a Format Is Selected (`autoConfirmOnProxySelect`)
 
-Set `confirmOnFormatSelect: true` to remove the extra Insert click after the user chooses
+Set `autoConfirmOnProxySelect: true` to remove the extra Insert click after the user chooses
 an image variation:
 
 ```html
@@ -118,7 +118,7 @@ an image variation:
   OrangeDAMContentBrowser.open({
     containerId: 'asset-picker',
     allowProxy: true,
-    confirmOnFormatSelect: true,
+    autoConfirmOnProxySelect: true,
     onAssetSelected: (assets) => console.log(assets),
   });
 </script>
