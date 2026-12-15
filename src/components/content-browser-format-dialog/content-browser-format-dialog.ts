@@ -154,6 +154,13 @@ export default class CxContentBrowserFormatDialog extends CortexElement {
   canUseProxies: boolean = false;
 
   /**
+   * Confirm as soon as the user chooses a proxy/representative format, or finishes a custom
+   * format. This only applies when the format selector is available.
+   */
+  @property({ attribute: 'confirm-on-format-select', reflect: false, type: Boolean })
+  confirmOnFormatSelect: boolean = false;
+
+  /**
    * Skip the format picker and insert directly — see `resolveAutoSelection` for what each value
    * does. Off by default: this changes what a click does, so a host opts in rather than
    * inheriting it.
@@ -540,6 +547,10 @@ export default class CxContentBrowserFormatDialog extends CortexElement {
     }
 
     this.showCustomFormat = false;
+
+    if (this.confirmOnFormatSelect) {
+      this.handleProxyConfirm();
+    }
   }
 
   private handleFavorite() {
@@ -573,7 +584,7 @@ export default class CxContentBrowserFormatDialog extends CortexElement {
   }
 
   private handleProxyConfirm() {
-    if (!this.asset || !this.canConfirm) {
+    if (!this.asset || this.loadingConfirm || !this.canConfirm) {
       return;
     }
 
@@ -635,6 +646,10 @@ export default class CxContentBrowserFormatDialog extends CortexElement {
   }
 
   private handleProxySelect(event: CxSelectEvent<CxMenuItem>) {
+    if (this.loadingConfirm) {
+      return;
+    }
+
     const value = event.detail.item.value;
 
     if (value === CUSTOM_FORMAT_VALUE) {
@@ -654,6 +669,10 @@ export default class CxContentBrowserFormatDialog extends CortexElement {
     if (value === USE_REPRESENTATIVE_VALUE) {
       this.selectedProxy = USE_REPRESENTATIVE_VALUE;
 
+      if (this.confirmOnFormatSelect) {
+        this.handleProxyConfirm();
+      }
+
       return;
     }
 
@@ -666,6 +685,10 @@ export default class CxContentBrowserFormatDialog extends CortexElement {
 
       if (this.confirmedTransformations.length > 0) {
         this.confirmedTransformations = [];
+      }
+
+      if (this.confirmOnFormatSelect) {
+        this.handleProxyConfirm();
       }
     }
   }
@@ -869,7 +892,7 @@ export default class CxContentBrowserFormatDialog extends CortexElement {
     if (this.canUseProxies) {
       proxySelector = html`
         <cx-content-browser-asset-proxy-selector
-          selected=${this.selectedProxy || this.proxies[0]?.id}
+          selected=${this.confirmOnFormatSelect ? '' : this.selectedProxy || this.proxies[0]?.id}
           custom-width=${ifDefined(this.confirmedFormat?.width?.toString() || undefined)}
           custom-height=${ifDefined(this.confirmedFormat?.height?.toString() || undefined)}
           custom-extension=${ifDefined(this.confirmedFormat?.extension || undefined)}
@@ -1013,7 +1036,7 @@ export default class CxContentBrowserFormatDialog extends CortexElement {
           </cx-button>
         </cx-space>
       `;
-    } else {
+    } else if (!this.confirmOnFormatSelect) {
       content = html`
         <cx-button
           class="content-browser-format__footer__button"
@@ -1034,6 +1057,10 @@ export default class CxContentBrowserFormatDialog extends CortexElement {
           </span>
         </cx-button>
       `;
+    }
+
+    if (!content) {
+      return nothing;
     }
 
     return html`

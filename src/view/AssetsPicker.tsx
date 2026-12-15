@@ -145,6 +145,7 @@ const AssetsPicker = forwardRef<AssetsPickerHandle, Props>(function AssetsPicker
     allowPin,
     allowProxy,
     allowTracking,
+    confirmOnFormatSelect,
     simplePick,
     skipLinkGeneration,
     allowedExtensions, // list of allowed extensions from runtime properties. e.g. ['.jpg', '.png', '.mp4']
@@ -460,6 +461,7 @@ const AssetsPicker = forwardRef<AssetsPickerHandle, Props>(function AssetsPicker
       can-favorite={allowFavorites}
       can-logout={allowLogout}
       can-use-proxies={allowProxy}
+      confirm-on-format-select={confirmOnFormatSelect}
       simple-pick={simplePick}
       skip-link-generation={skipLinkGeneration}
       can-track={allowTracking}

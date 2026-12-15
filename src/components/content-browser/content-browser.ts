@@ -209,6 +209,13 @@ export default class CxContentBrowser extends CortexElement {
   canUseProxies = false;
 
   /**
+   * Confirm as soon as the user chooses a format in the format dialog.
+   * Off by default to preserve the existing explicit Insert step.
+   */
+  @property({ attribute: 'confirm-on-format-select', reflect: false, type: Boolean })
+  confirmOnFormatSelect = false;
+
+  /**
    * Host-level import behaviour; forwarded to the format dialog. See `AutoSelectFormat`.
    */
   @property({ attribute: 'auto-select-format', converter: autoSelectFormatConverter, reflect: false })
@@ -1353,6 +1360,7 @@ export default class CxContentBrowser extends CortexElement {
           ?can-pin-asset=${this.canPinAsset}
           ?can-track=${this.canTrack}
           ?can-use-proxies=${this.canUseProxies && !this.simplePick}
+          ?confirm-on-format-select=${this.confirmOnFormatSelect}
           ?simple-pick=${this.simplePick}
           ?can-view-versions=${this.canViewVersions}
           @cx-content-browser-format-dialog-version-history-open=${this.handleVersionHistoryOpen}

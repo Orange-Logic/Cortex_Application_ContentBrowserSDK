@@ -35,6 +35,7 @@ export type GlobalConfigContextType = {
   allowLogout?: boolean;
   allowTracking: boolean;
   allowProxy: boolean;
+  confirmOnFormatSelect: boolean;
   simplePick: boolean;
   skipLinkGeneration: boolean;
   allowFavorites: boolean;
@@ -67,6 +68,7 @@ export const GlobalConfigContext = createContext<GlobalConfigContextType>({
   allowLogout: true,
   allowTracking: true,
   allowProxy: false,
+  confirmOnFormatSelect: false,
   simplePick: false,
   skipLinkGeneration: false,
   allowFavorites: false,
