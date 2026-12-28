@@ -92,6 +92,11 @@ export default class CxContentBrowserAssetProxySelector extends CortexElement {
     event.preventDefault();
   }
 
+  // The size is text, and '0' when the format has none (audio).
+  #hasDimensions(item: { height: string; width: string }) {
+    return Boolean(Number(item.width)) && Boolean(Number(item.height));
+  }
+
   render() {
     const supportedProxies = this.items.length > 0;
 
@@ -130,7 +135,7 @@ export default class CxContentBrowserAssetProxySelector extends CortexElement {
                           ${item.name}
                         </cx-typography>
                         <cx-typography variant="body3" class="content-browser-asset-proxy-selector__menu-item__details">
-                          ${when(item.width && item.height,
+                          ${when(this.#hasDimensions(item),
                             () => html`
                               ${item.width} x ${item.height}
                             `,
@@ -139,14 +144,20 @@ export default class CxContentBrowserAssetProxySelector extends CortexElement {
 
                           ${when(item.extension,
                             () => html`
-                              <div class="content-browser-asset-proxy-selector__menu-item__extension-dot"></div>
+                              ${when(this.#hasDimensions(item),
+                                () => html`<div class="content-browser-asset-proxy-selector__menu-item__extension-dot"></div>`,
+                                () => nothing,
+                              )}
                               ${item.extension?.replace(/^\./, '').toUpperCase()}
                             `,
                             () => nothing,
                           )}
                           ${when(item.cdnName,
                             () => html`
-                              <div class="content-browser-asset-proxy-selector__menu-item__extension-dot"></div>
+                              ${when(this.#hasDimensions(item) || item.extension,
+                                () => html`<div class="content-browser-asset-proxy-selector__menu-item__extension-dot"></div>`,
+                                () => nothing,
+                              )}
                               <span class="content-browser-asset-proxy-selector__menu-item__cdn-name">${item.cdnName}</span>
                             `,
                             () => nothing,

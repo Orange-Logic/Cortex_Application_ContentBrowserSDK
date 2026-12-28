@@ -93,6 +93,37 @@ describe('content-browser-asset-proxy-selector', () => {
       expect(text.includes('Edge')).to.be.true;
     });
 
+    // L-42F7A7: the size arrives as text, and '0' is truthy.
+    [
+      { height: '0', width: '0' },
+      { height: '0', width: '1920' },
+      { height: '1080', width: '0' },
+    ].forEach((size) => {
+      it(`shows the extension alone, without a dot before it, for ${size.width} x ${size.height}`, async () => {
+        el.items = [{ ...sampleItem, ...size, cdnName: '', extension: '.wav' }];
+        await elementUpdated(el);
+        const details = el.shadowRoot!.querySelector('.content-browser-asset-proxy-selector__menu-item__details')!;
+
+        expect(details.textContent?.trim()).to.equal('WAV');
+        expect(details.querySelector('.content-browser-asset-proxy-selector__menu-item__extension-dot')).to.be.null;
+      });
+    });
+
+    it('puts a dot only between the details that show', async () => {
+      const countDots = () => el.shadowRoot!.querySelectorAll(
+        '.content-browser-asset-proxy-selector__menu-item__extension-dot',
+      ).length;
+      expect(countDots()).to.equal(2);
+
+      el.items = [{ ...sampleItem, height: '0', width: '0' }];
+      await elementUpdated(el);
+      expect(countDots()).to.equal(1);
+
+      el.items = [{ ...sampleItem, extension: null, height: '0', width: '0' }];
+      await elementUpdated(el);
+      expect(countDots()).to.equal(0);
+    });
+
     it('strips leading dot from extension in the label', async () => {
       el.items = [{ ...sampleItem, extension: '.png' }];
       await elementUpdated(el);
