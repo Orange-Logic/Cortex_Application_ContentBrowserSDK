@@ -37,6 +37,7 @@ import { readTableColumnWidths, writeTableColumnWidth } from '@/utils/table-colu
 import { watch } from '@/utils/watch';
 import { resolveSiteSessionUrl, SITE_SESSION_EXPIRED_MESSAGE } from '@/utils/site-session';
 import CxIcon from '@orangelogic/design-system/components/icon';
+import CxButton from '@orangelogic/design-system/components/button';
 import CxIconButton from '@orangelogic/design-system/components/icon-button';
 import CxResizeObserver from '@orangelogic/design-system/components/resize-observer';
 import CxSpace from '@orangelogic/design-system/components/space';
@@ -91,6 +92,7 @@ export default class CxContentBrowser extends CortexElement {
   static readonly styles: CSSResultGroup = [componentStyles, styles];
 
   static readonly dependencies = {
+    'cx-button': CxButton,
     'cx-content-browser-browser': CxContentBrowserBrowser,
     'cx-content-browser-control-bar': CxContentBrowserControlBar,
     'cx-content-browser-format-dialog': CxContentBrowserFormatDialog,
@@ -105,6 +107,18 @@ export default class CxContentBrowser extends CortexElement {
   };
 
   private readonly localize = new LocalizeController(this);
+
+  @state() private retryingAuthentication = false;
+
+  private async retryAuthentication() {
+    if (this.retryingAuthentication) return;
+    this.retryingAuthentication = true;
+    try {
+      await this.fetchAndMergeAssetsController?.retryAuthentication();
+    } finally {
+      this.retryingAuthentication = false;
+    }
+  }
 
   @query('cx-content-browser-format-dialog') formatDialog!: CxContentBrowserFormatDialog;
 
@@ -1228,6 +1242,9 @@ export default class CxContentBrowser extends CortexElement {
             `,
             () => nothing,
           )}
+          ${when(!this.useSiteSession, () => html`
+            <cx-button ?disabled=${this.retryingAuthentication} @click=${this.retryAuthentication}>Retry</cx-button>
+          `)}
         </cx-space>
       `;
     }

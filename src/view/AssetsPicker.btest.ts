@@ -73,6 +73,8 @@ describe('AssetsPicker view configuration', () => {
   it('restores the saved table view without a configured view', async () => {
     await storeData('selectedView', 'table');
     const browser = await render('');
+    // The host's updateComplete does not wait for the table's asynchronous metadata load.
+    await waitUntil(() => !!browser.shadowRoot!.querySelector('cx-content-browser-table'));
     expect(browser.shadowRoot!.querySelector('cx-content-browser-table')).to.exist;
   });
 

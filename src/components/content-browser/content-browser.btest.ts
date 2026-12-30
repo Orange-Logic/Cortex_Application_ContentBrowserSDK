@@ -133,6 +133,7 @@ function createMockFetchController(
       },
     }),
     removeAssetFromFavorite: sinon.stub().resolves(true),
+    retryAuthentication: sinon.stub().resolves(undefined),
     retrySearch: sinon.stub(),
     updateAdditionalFields: sinon.stub(),
     updateAuth: sinon.stub(),
@@ -511,6 +512,21 @@ describe('content-browser', () => {
     expect(getGrid(el)).to.be.null;
     expect(getFormatDialog(el)).to.be.null;
     expect(getBrowser(el)).to.be.null;
+  });
+
+  it('lets the user retry a failed refresh and disables Retry while waiting', async () => {
+    const { el, mock } = await fixtureWithMock(html`<cx-content-browser error-message="Unauthorized"></cx-content-browser>`, {
+      isLoggedIn: false,
+    });
+    let complete!: () => void;
+    mock.retryAuthentication.returns(new Promise<void>((resolve) => { complete = resolve; }));
+    const button = el.shadowRoot!.querySelector('cx-button')!;
+    button.dispatchEvent(new MouseEvent('click'));
+    await elementUpdated(el);
+    expect(mock.retryAuthentication.calledOnce).to.equal(true);
+    expect(button).to.have.attribute('disabled');
+    complete();
+    await waitUntil(() => !button.hasAttribute('disabled'));
   });
 
   it('does not render the folder browser when parameters are absent', async () => {

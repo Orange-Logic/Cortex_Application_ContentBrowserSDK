@@ -21,12 +21,14 @@ import {
 } from '@/types/content-browser';
 import {
   initAuthInfoFromCache,
+  applyHeadersSelector,
   setUseHeaders,
   setUserConfigSiteUrl,
   setUseSession,
   setSiteSession,
 } from '@/store/auth/auth.slice';
 import { refreshAccessToken } from '@/utils/api';
+import type { TokenRefreshRequest, TokenRequestOptions } from '@/types/auth';
 import { abortAuthService } from '@/store/auth/auth.service';
 import { resolveSiteSessionUrl } from '@/utils/site-session';
 import { findFocusContainmentHost } from '@/utils/focus-containment';
@@ -37,7 +39,12 @@ import { Folder, GetContentRequest, GetContentResponse, GetFoldersRequest } from
  * The design system dispatches `cx-unauthorized` whenever any of its requests get a 401;
  * this lets the SDK kick off the same token-refresh flow it uses for its own fetches.
  */
-globalThis.addEventListener('cx-unauthorized', refreshAccessToken);
+globalThis.addEventListener('cx-unauthorized', (event) => {
+  const request = (event as CustomEvent<TokenRefreshRequest>).detail;
+  const useBearerToken = applyHeadersSelector(store.getState());
+  void refreshAccessToken(request ? { rejectedToken: request.rejectedToken } : undefined)
+    .then((token) => request?.resolve(token, useBearerToken), () => request?.resolve(null));
+});
 
 const assetsPickerRef = createRef<AssetsPickerHandle>();
 
@@ -74,7 +81,7 @@ type OrangeDAMContentBrowser = {
     /**
      * Callback when we need to request a token
      */
-    onRequestToken?: () => Promise<string>;
+    onRequestToken?: (options?: TokenRequestOptions) => Promise<string>;
     /**
      * Callback when we make an action on the asset
      */
@@ -361,7 +368,7 @@ type OrangeDAMContentBrowser = {
   /**
    * Global function which mirrored the behavior of onRequestToken
    */
-  _onRequestToken?: () => Promise<{
+  _onRequestToken?: (options?: TokenRequestOptions) => Promise<{
     token: string;
     siteUrl?: string;
   }>;
@@ -540,8 +547,8 @@ const ContentBrowser: OrangeDAMContentBrowser = {
 
     window.OrangeDAMContentBrowser._onRequestToken = undefined;
     if (!useSiteSession && onRequestToken) {
-      window.OrangeDAMContentBrowser._onRequestToken = () => {
-        return onRequestToken().then((token) => {
+      window.OrangeDAMContentBrowser._onRequestToken = (options) => {
+        return onRequestToken(options).then((token) => {
           return { token, siteUrl: baseUrl };
         });
       };

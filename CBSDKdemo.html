@@ -162,24 +162,24 @@
           <li>
             <b>onRequestToken</b>
             <p>
-              A function that will be called when a token is needed. Should return a Promise that resolves to an object
-              containing:
+              A function that will be called when a token is needed. Return a Promise that resolves to the token string.
+              It optionally receives an options object:
             </p>
             <ul>
-              <li><b>token</b> (required): The authentication token string</li>
-              <li><b>siteUrl</b> (optional): The site URL to use with the token</li>
+              <li><b>rejectedToken</b> (optional): The token an API request received a 401 for</li>
             </ul>
             <p>
               This function is called:
             <ul>
               <li>During initial authentication when the SDK is opened</li>
               <li>When the current token expires (401 error)</li>
-              <li>Before making API calls that require authentication</li>
+              <li>When the user clicks Retry after an authentication failure</li>
             </ul>
             </p>
             <p>
               <small>Note: When this callback is provided, the SDK uses Bearer token authentication headers instead of
-                query parameters.</small>
+                query parameters. Returning the same token is supported. A failed refresh keeps the host session
+                and offers Retry; each failed API request is replayed at most once.</small>
             </p>
           </li>
         </ul>

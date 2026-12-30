@@ -41,7 +41,7 @@ import {
 } from '@/api/metadata';
 import { GetContentBrowserParametersResponse } from '@/api/metadata/metadata.types';
 import { Asset, GetAssetsRequest, MediaType } from '@/types/asset';
-import { UserInfo } from '@/types/auth';
+import { type TokenRefreshRequest, UserInfo } from '@/types/auth';
 import { Facet, SortOrder, type TitleFallback, toFieldKey, toTitleFallback } from '@/types/content-browser';
 import { GetFolderRequest } from '@/types/folder';
 import { getSiteSessionRequestUrl, resolveSiteSessionUrl } from '@/utils/site-session';
@@ -139,6 +139,8 @@ export class FetchAndMergeAssetsController implements ReactiveController {
   private resolvePendingTokenRefresh: ((token: string | null) => void) | null = null;
 
   private readonly tokenRefreshTimeoutMs = 15000;
+
+  private tokenRefreshTimer: ReturnType<typeof setTimeout> | undefined;
 
   private readonly availableDocTypes: string[];
 
@@ -326,10 +328,19 @@ export class FetchAndMergeAssetsController implements ReactiveController {
         }
         const originalConfig = error?.config as (typeof error.config & { _retry?: boolean }) | undefined;
 
-        if (error?.response?.status === 401 && originalConfig && !originalConfig._retry) {
+        if (error?.response?.status === 401 && originalConfig) {
+          if (originalConfig._retry) {
+            this.isLoggedIn = false;
+            this.host.requestUpdate();
+            return Promise.reject(error);
+          }
           originalConfig._retry = true;
-
-          const newToken = await this.waitForNewToken();
+          const requestSiteUrl = this.baseUrl;
+          const authorization = originalConfig.headers?.get('Authorization');
+          const rejectedToken = typeof authorization === 'string' && authorization.startsWith('Bearer ')
+            ? authorization.slice(7) : undefined;
+          const newToken = await this.waitForNewToken(rejectedToken);
+          if (this.baseUrl !== requestSiteUrl || this.useSiteSession) return Promise.reject(error);
 
           if (!newToken) {
             this.isLoggedIn = false;
@@ -347,24 +358,51 @@ export class FetchAndMergeAssetsController implements ReactiveController {
     this.host.addController?.(this);
   }
 
-  private waitForNewToken(): Promise<string | null> {
-    if (!this.pendingTokenRefresh) {
-      this.pendingTokenRefresh = new Promise((resolve) => {
-        this.resolvePendingTokenRefresh = resolve;
-      });
+  private waitForNewToken(rejectedToken?: string): Promise<string | null> {
+    if (this.pendingTokenRefresh) return this.pendingTokenRefresh;
 
-      globalThis.dispatchEvent(new CustomEvent('cx-unauthorized'));
-
-      setTimeout(() => {
-        if (this.resolvePendingTokenRefresh) {
-          this.resolvePendingTokenRefresh(null);
-          this.pendingTokenRefresh = null;
-          this.resolvePendingTokenRefresh = null;
+    const bearerMode = !!this.bearerToken;
+    const pending = new Promise<string | null>((resolve) => {
+      const finish = (token: string | null, useBearerToken = bearerMode) => {
+        // A timeout or answer from an earlier request cannot finish a later retry.
+        if (this.resolvePendingTokenRefresh !== finish) return;
+        clearTimeout(this.tokenRefreshTimer);
+        this.pendingTokenRefresh = null;
+        this.resolvePendingTokenRefresh = null;
+        if (token) {
+          this.updateAuth(useBearerToken ? '' : token, this.useSession, useBearerToken ? token : '');
         }
-      }, this.tokenRefreshTimeoutMs);
-    }
+        resolve(token);
+      };
+      this.resolvePendingTokenRefresh = finish;
+    });
+    this.pendingTokenRefresh = pending;
+    this.tokenRefreshTimer = setTimeout(() => this.resolvePendingTokenRefresh?.(null), this.tokenRefreshTimeoutMs);
+    // Legacy hosts may still answer by changing the token property. The SDK also answers
+    // explicitly, so an unchanged token and a failed refresh both settle immediately.
+    const request: TokenRefreshRequest = {
+      rejectedToken,
+      resolve: this.resolvePendingTokenRefresh!,
+    };
+    globalThis.dispatchEvent(new CustomEvent('cx-unauthorized', { detail: request }));
+    return pending;
+  }
 
-    return this.pendingTokenRefresh;
+  /** Let the Unauthorized view retry after a transient failure, including with unchanged credentials. */
+  async retryAuthentication(): Promise<void> {
+    const requestSiteUrl = this.baseUrl;
+    if (this.useSiteSession) return;
+    const token = await this.waitForNewToken(this.bearerToken || undefined);
+    if (!token || this.baseUrl !== requestSiteUrl || this.useSiteSession || this.isLoggedIn) return;
+    this.isLoggedIn = true;
+    // Metadata helpers return defaults on failure. Ask again on recovery even when the
+    // credentials are unchanged, keeping any previously loaded parameters on screen.
+    this.connectionGeneration += 1;
+    this.parametersPromise = null;
+    this.fetchInitialData();
+    const request = this.latestRequest ?? this.lastRequest;
+    if (request) void this.fetchAndMergeAssets(request);
+    this.host.requestUpdate();
   }
 
   /**
@@ -461,8 +499,6 @@ export class FetchAndMergeAssetsController implements ReactiveController {
 
     if (tokenChanged && this.resolvePendingTokenRefresh) {
       this.resolvePendingTokenRefresh(bearerToken || token || null);
-      this.pendingTokenRefresh = null;
-      this.resolvePendingTokenRefresh = null;
     }
 
     if (tokenChanged && wasLoggedOut && (bearerToken || token)) {
@@ -1035,6 +1071,7 @@ export class FetchAndMergeAssetsController implements ReactiveController {
   }
 
   hostDisconnected() {
+    this.resolvePendingTokenRefresh?.(null);
     this.connectionGeneration += 1;
     if (this.requestInterceptorId !== null) {
       http.interceptors.request.eject(this.requestInterceptorId);

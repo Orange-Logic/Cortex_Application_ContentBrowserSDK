@@ -26,6 +26,16 @@ export type OAuthRes = {
   siteUrl: string;
 };
 
+/** Information about the API request that caused the host token to be requested again. */
+export type TokenRequestOptions = {
+  rejectedToken?: string;
+};
+
+/** The SDK answers this event even when the host returns the same token or no token. */
+export type TokenRefreshRequest = TokenRequestOptions & {
+  resolve: (token: string | null, useBearerToken?: boolean) => void;
+};
+
 export type UserInfo = {
   avatar?: string;
   email?: string;
